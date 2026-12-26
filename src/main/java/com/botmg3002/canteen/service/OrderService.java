@@ -1,166 +1,233 @@
 package com.botmg3002.canteen.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.botmg3002.canteen.event.OrderPublisher;
+import com.botmg3002.canteen.event.OrderChangedEvent;
 import com.botmg3002.canteen.model.Canteen;
 import com.botmg3002.canteen.model.CartItem;
 import com.botmg3002.canteen.model.Customer;
+import com.botmg3002.canteen.model.Item;
 import com.botmg3002.canteen.model.Order;
 import com.botmg3002.canteen.model.OrderItem;
 import com.botmg3002.canteen.model.OrderStatus;
-import com.botmg3002.canteen.repository.*;
-import com.botmg3002.canteen.schema.order.OrderMapper;
+import com.botmg3002.canteen.model.SubItemType;
+import com.botmg3002.canteen.repository.CanteenRepository;
+import com.botmg3002.canteen.repository.CartItemRepository;
+import com.botmg3002.canteen.repository.CustomerRepository;
+import com.botmg3002.canteen.repository.OrderRepository;
 import com.botmg3002.canteen.schema.order.OrderRequest;
 import com.botmg3002.canteen.schema.order.OrderResponse;
 
-import reactor.core.publisher.Sinks.EmitResult;
-
+@RequiredArgsConstructor
 @Service
+@Transactional(readOnly = true)
 public class OrderService {
 
-    
-    @Autowired
-    private OrderMapper orderMapper;
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+    private static final int MAX_CANCEL_REASON_LENGTH = 255;
 
-    @Autowired
-    private CustomerRepository customerRepository;
+    private final CustomerRepository customerRepository;
+    private final CanteenRepository canteenRepository;
+    private final OrderRepository orderRepository;
+    private final CartItemRepository cartItemRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final ZoneId appZoneId;
 
-    @Autowired
-    private CanteenRepository canteenRepository;
-
-    @Autowired
-    private OrderRepository orderRepository;
-
-    @Autowired
-    private OrderPublisher orderPublisher;
-
-    @Autowired
-    private CartItemRepository cartItemRepository;
+    public record CreateOrderResult(OrderResponse order, boolean created) {
+    }
 
     public Optional<Order> findById(Long id) {
         return orderRepository.findById(id);
     }
 
-    public Stream<Order> findAllByToday() {
-        return orderRepository.findAllByToday().stream();
+    public List<Order> findAllByToday() {
+        return orderRepository.findAllByToday(appZoneId);
     }
 
-    public OrderResponse save(OrderRequest orderRequest) {
-        Order order = new Order();
-
-        Canteen canteen = canteenRepository.findById(orderRequest.getCanteenId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No Canteen found."));
-
-        Customer customer = customerRepository.findById(orderRequest.getCustomerId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No Customer found."));
-
-        Set<CartItem> cartItems = cartItemRepository.findByCustomerIdAndIdIn(customer.getId(),
-                orderRequest.getCartItemIds());
-
-        AtomicInteger total = new AtomicInteger(0);
-        Set<OrderItem> orderItems = cartItems
-                .stream()
-                .map((cartItem) -> {
-                    OrderItem orderItem = new OrderItem();
-
-                    var subItemType = cartItem.getSubItemType();
-                    final var item = cartItem.getItem();
-
-                    orderItem.setItem(item);
-                    orderItem.setSubItemType(cartItem.getSubItemType());
-                    orderItem.setQuantity(cartItem.getQuantity());
-                    orderItem.setOrder(order);
-
-                    int price = item.getPrice();
-                    int extraPrice = subItemType == null ? 0 : subItemType.getExtraPrice();
-                    int quantity = cartItem.getQuantity();
-
-                    total.addAndGet((price + extraPrice) * quantity);
-
-                    return orderItem;
-                })
-                .collect(Collectors.toSet());
-
-        int itemCount = orderItems.stream().mapToInt(OrderItem::getQuantity).sum();
-
-        order.setCanteen(canteen);
-        order.setCustomer(customer);
-        order.setItemCount(itemCount);
-        order.setTotal(total.get());
-        order.setStatus(orderRequest.getStatus());
-        order.setOrderItems(orderItems);
-        order.setCanteen(canteen);
-
-        Order newOrder = orderRepository.save(order);
-        cartItemRepository.deleteByCustomerIdAndItemIdIn(order.getCustomer().getId(), orderRequest.getCartItemIds());
-
-        OrderResponse orderResponse = orderMapper.toResponse(newOrder);
-
-        EmitResult publishResult = orderPublisher.publish(orderResponse);
-
-        if (publishResult.isFailure()) {
-            System.err.println("Faild to publish order: " + order.getId());
+    @Transactional
+    public CreateOrderResult save(Long customerId, OrderRequest orderRequest, String idempotencyKey) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        if (normalizedKey != null) {
+            Optional<Order> existingOrder = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, normalizedKey);
+            if (existingOrder.isPresent()) {
+                return new CreateOrderResult(OrderResponse.from(existingOrder.get()), false);
+            }
         }
 
-        return orderResponse;
+        if (orderRequest.cartItemIds() == null || orderRequest.cartItemIds().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart item IDs must not be empty");
+        }
+
+        Canteen canteen = canteenRepository.findById(orderRequest.canteenId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No canteen found"));
+
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No customer found"));
+
+        Set<CartItem> cartItems = cartItemRepository.findByCustomerIdAndIdIn(
+                customer.getId(), orderRequest.cartItemIds());
+
+        if (cartItems.size() != orderRequest.cartItemIds().size()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "One or more cart items do not exist or do not belong to customer");
+        }
+
+        Order order = new Order();
+        order.setCanteen(canteen);
+        order.setCustomer(customer);
+        order.setStatus(OrderStatus.CREATED);
+        order.setIdempotencyKey(normalizedKey);
+
+        BigDecimal total = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        int itemCount = 0;
+        for (CartItem cartItem : cartItems) {
+            Item item = cartItem.getItem();
+            if (!item.getCanteen().getId().equals(canteen.getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Item " + item.getName() + " does not belong to selected canteen");
+            }
+            if (!Boolean.TRUE.equals(item.getIsAvailable())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Item " + item.getName() + " is currently unavailable");
+            }
+            SubItemType subItemType = cartItem.getSubItemType();
+            if (subItemType != null && !subItemType.getItem().getId().equals(item.getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Invalid sub-item type for item " + item.getName());
+            }
+
+            int quantity = cartItem.getQuantity();
+            OrderItem orderItem = order.addOrderItem(item, subItemType, quantity);
+
+            total = total.add(orderItem.getLineTotal());
+            itemCount += quantity;
+        }
+
+        order.setTotal(total.setScale(2, RoundingMode.HALF_UP));
+        order.setItemCount(itemCount);
+
+        Order newOrder = orderRepository.save(order);
+        cartItemRepository.deleteAll(cartItems);
+
+        OrderResponse orderResponse = OrderResponse.from(newOrder);
+        eventPublisher.publishEvent(new OrderChangedEvent(orderResponse));
+        return new CreateOrderResult(orderResponse, true);
     }
 
-    public Order updateStatus(Long id, OrderStatus orderStatus) {
-
+    @Transactional
+    public Order updateStatus(
+            Long id,
+            OrderStatus orderStatus,
+            Long adminCanteenId,
+            Long actorUserId,
+            String reason) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id:" + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + id));
 
-        if (!isValidTransition(order.getStatus(), orderStatus)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Changing Status From:" + order.getStatus() + " to:" + orderStatus + " is not allowed.");
+        if (!order.getCanteen().getId().equals(adminCanteenId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Admin cannot modify orders from another canteen");
+        }
+
+        if (!order.getStatus().canTransitionTo(orderStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Changing status from " + order.getStatus() + " to " + orderStatus + " is not allowed");
         }
 
         order.setStatus(orderStatus);
-
-        order = orderRepository.save(order);
-
-        EmitResult publishResult = orderPublisher.publish(orderMapper.toResponse(order));
-        
-        if (publishResult.isFailure()) {
-            System.err.println("Faild to publish order: " + order.getId());
+        order.setStatusChangedByUserId(actorUserId);
+        if (orderStatus == OrderStatus.CANCELED) {
+            order.setCanceledReason(normalizeReason(reason));
         }
 
+        order = orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderChangedEvent(OrderResponse.from(order)));
+        return order;
+    }
+
+    @Transactional
+    public Order cancelByCustomer(Long orderId, Long customerId, Long actorUserId, String reason) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + orderId));
+
+        if (!order.getCustomer().getId().equals(customerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot cancel another customer's order");
+        }
+
+        if (!order.getStatus().canCustomerCancel()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Orders with status " + order.getStatus() + " cannot be canceled by the customer");
+        }
+
+        order.setStatus(OrderStatus.CANCELED);
+        order.setStatusChangedByUserId(actorUserId);
+        order.setCanceledReason(normalizeReason(reason));
+
+        order = orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderChangedEvent(OrderResponse.from(order)));
         return order;
     }
 
     public List<Order> findByCustomerHistory(Long customerId) {
-        return orderRepository.findHistoryByCustomer(LocalDateTime.now().minusDays(30), customerId);
+        return orderRepository.findHistoryByCustomer(LocalDateTime.now(appZoneId).minusDays(30), customerId);
     }
 
     public List<Order> findTodayOrdersByCanteenId(Long canteenId) {
-        return orderRepository.findTodayOrdersByCanteenId(canteenId);
+        return orderRepository.findTodayOrdersByCanteenId(canteenId, appZoneId);
     }
 
     public List<OrderResponse> findTodayOrderByCustomer(Long customerId) {
-        return orderRepository.findTodayOrderByCustomerId(customerId).map(orderMapper::toResponse).toList();
+        return orderRepository.findTodayOrdersByCustomerId(customerId, appZoneId)
+                .stream()
+                .map(OrderResponse::from)
+                .toList();
     }
 
-    private boolean isValidTransition(OrderStatus from, OrderStatus to) {
-        return switch (from) {
-            case CREATED -> (to == OrderStatus.PREPARING || to == OrderStatus.COMPLETED || to == OrderStatus.CANCELED);
-            case PREPARING -> (to == OrderStatus.COMPLETED);
-            case COMPLETED, CANCELED -> false;
-        };
+    public List<OrderResponse> findTodayByOrderStatus(Long canteenId, OrderStatus status) {
+        return orderRepository.findTodayByOrderStatus(canteenId, status, appZoneId)
+                .stream()
+                .map(OrderResponse::from)
+                .toList();
     }
 
-    public List<OrderResponse> findTodayByOrderStatus(final Long canteenId,final OrderStatus status) {
-        return orderRepository.findTodayByOrderStatus(canteenId, status).map(orderMapper::toResponse).toList();
+    private String normalizeIdempotencyKey(String key) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        String trimmed = key.trim();
+        if (trimmed.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key must be at most " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
+        }
+        return trimmed;
+    }
+
+    private String normalizeReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return null;
+        }
+        String trimmed = reason.trim();
+        if (trimmed.length() > MAX_CANCEL_REASON_LENGTH) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cancellation reason must be at most " + MAX_CANCEL_REASON_LENGTH + " characters");
+        }
+        return trimmed;
     }
 }

@@ -1,68 +1,58 @@
 package com.botmg3002.canteen.controller;
 
+import java.net.URI;
+import java.util.List;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.botmg3002.canteen.model.Item;
 import com.botmg3002.canteen.model.User;
-import com.botmg3002.canteen.model.UserRole;
-import com.botmg3002.canteen.schema.Item.ItemMapper;
-import com.botmg3002.canteen.schema.Item.ItemRequest;
-import com.botmg3002.canteen.schema.Item.ItemResponse;
+import com.botmg3002.canteen.schema.item.ItemRequest;
+import com.botmg3002.canteen.schema.item.ItemResponse;
+import com.botmg3002.canteen.security.AccessGuard;
 import com.botmg3002.canteen.service.ItemService;
 
-import java.net.URI;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-
+@RequiredArgsConstructor
 @RestController
-@RequestMapping("item")
+@RequestMapping("/item")
 public class ItemController {
 
-    @Autowired
-    private ItemService itemService;
+    private final ItemService itemService;
+    private final AccessGuard accessGuard;
 
-    @Autowired
-    private ItemMapper itemMapper;
-
-    @PostMapping("")
-    public ResponseEntity<ItemResponse> create(@RequestBody ItemRequest itemRequest, Authentication authentication) {
-        User user = (User) authentication.getPrincipal();
-        if (user.getRole() != UserRole.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "only admin can add item");
-        }
-
-        Item item = itemService.save(itemMapper.toEntity(itemRequest));
-
-        return ResponseEntity
-                .created(URI.create("/item/" + item.getId()))
-                .body(itemMapper.toResponse(item));
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping
+    public ResponseEntity<ItemResponse> create(
+            @Valid @RequestBody ItemRequest itemRequest,
+            Authentication authentication) {
+        accessGuard.assertAdminOwnsCanteen((User) authentication.getPrincipal(), itemRequest.canteenId());
+        Item item = itemService.save(itemRequest.toEntity());
+        return ResponseEntity.created(URI.create("/item/" + item.getId()))
+                .body(ItemResponse.from(item));
     }
 
-    @GetMapping("")
+    @GetMapping
     public ResponseEntity<List<ItemResponse>> findAll() {
         return ResponseEntity.ok(
-                itemService.findAll()
-                        .map(itemMapper::toResponse)
-                        .collect(Collectors.toList()));
+                itemService.findAll().stream()
+                        .map(ItemResponse::from)
+                        .toList());
     }
 
-    @GetMapping("{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<ItemResponse> findById(@PathVariable Long id) {
         return itemService.findById(id)
-                .map((item) -> ResponseEntity.ok(itemMapper.toResponse(item)))
+                .map(item -> ResponseEntity.ok(ItemResponse.from(item)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
-
     }
-
 }

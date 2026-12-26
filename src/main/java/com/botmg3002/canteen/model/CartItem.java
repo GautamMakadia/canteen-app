@@ -8,9 +8,20 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.Check;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "cart_item")
+@Check(constraints = "quantity > 0")
 public class CartItem {
 
     @Id
@@ -32,13 +43,8 @@ public class CartItem {
     @Column(nullable = false)
     private Integer quantity;
 
-    public CartItem() {
-
-    }
-
-    public CartItem(Long id) {
-        this.id = id;
-    }
+    @Version
+    private Long version = 0L;
 
     public CartItem(Long id, Customer customer, Item item, SubItemType subItemType, Integer quantity) {
         this.id = id;
@@ -46,59 +52,24 @@ public class CartItem {
         this.item = item;
         this.subItemType = subItemType;
         this.quantity = quantity;
+        this.version = 0L;
     }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-
-    public Item getItem() {
-        return item;
-    }
-
-    public void setItem(Item item) {
-        this.item = item;
-    }
-
-    
 
     public void incrementQuantity() {
-        this.quantity = (this.quantity == null ? 1 : this.quantity + 1);
+        incrementQuantity(1);
+    }
+
+    public void incrementQuantity(int delta) {
+        if (delta <= 0) {
+            throw new IllegalArgumentException("Quantity increment must be positive");
+        }
+        this.quantity = (this.quantity == null ? 0 : this.quantity) + delta;
     }
 
     public void decrementQuantity() {
-        if (this.quantity == 1)
+        if (this.quantity == null || this.quantity <= 1) {
             return;
-
-        quantity--;
-    }
-
-    public SubItemType getSubItemType() {
-        return subItemType;
-    }
-
-    public void setSubItemType(SubItemType subItemType) {
-        this.subItemType = subItemType;
-    }
-
-    public Customer getCustomer() {
-        return customer;
-    }
-
-    public void setCustomer(Customer customer) {
-        this.customer = customer;
-    }
-
-    public Integer getQuantity() {
-        return quantity;
-    }
-
-    public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
+        }
+        this.quantity--;
     }
 }

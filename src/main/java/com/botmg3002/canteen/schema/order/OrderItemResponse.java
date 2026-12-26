@@ -1,22 +1,36 @@
 package com.botmg3002.canteen.schema.order;
 
-import com.botmg3002.canteen.schema.Item.SubItemTypeResponse;
+import java.math.BigDecimal;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import com.botmg3002.canteen.model.OrderItem;
+import com.botmg3002.canteen.schema.item.SubItemTypeResponse;
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class OrderItemResponse {
-    private Long id;
-    private Long itemId;
-    private Long orderId;
-    private String name;
-    private Integer price;
-    private SubItemTypeResponse subItemType;
-    private int quantity;
-
+public record OrderItemResponse(
+        Long id,
+        Long itemId,
+        Long orderId,
+        String name,
+        BigDecimal price,
+        String subItemName,
+        BigDecimal subItemExtraPrice,
+        BigDecimal lineTotal,
+        SubItemTypeResponse subItemType,
+        int quantity
+) {
+    public static OrderItemResponse from(OrderItem orderItem) {
+        if (orderItem == null) {
+            return null;
+        }
+        return new OrderItemResponse(
+                orderItem.getId(),
+                orderItem.getItem() != null ? orderItem.getItem().getId() : null,
+                orderItem.getOrder() != null ? orderItem.getOrder().getId() : null,
+                orderItem.getItemName(),
+                orderItem.getUnitPrice(),
+                orderItem.getSubItemName(),
+                orderItem.getSubItemExtraPrice(),
+                orderItem.getLineTotal(),
+                SubItemTypeResponse.from(orderItem.getSubItemType()),
+                orderItem.getQuantity() == null ? 0 : orderItem.getQuantity());
+    }
 }

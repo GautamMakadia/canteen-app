@@ -1,6 +1,7 @@
 package com.botmg3002.canteen.model;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -37,8 +38,8 @@ public class Item implements Serializable {
     
     private String imageUrl;
     
-    @Column(nullable = false)
-    private Integer price;
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal price;
     
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<SubItemType> subItemTypes = new HashSet<>();

@@ -1,13 +1,14 @@
 package com.botmg3002.canteen.schema.canteen;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.validation.constraints.NotBlank;
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class CanteenRequest {
-    private String name;
+import com.botmg3002.canteen.model.Canteen;
+
+public record CanteenRequest(@NotBlank(message = "Canteen name is required") String name) {
+
+    public Canteen toEntity() {
+        Canteen canteen = new Canteen();
+        canteen.setName(name);
+        return canteen;
+    }
 }
