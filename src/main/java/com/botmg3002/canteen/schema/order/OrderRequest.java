@@ -1,22 +1,26 @@
 package com.botmg3002.canteen.schema.order;
 
-import java.util.HashSet;
 import java.util.Set;
+
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 import com.botmg3002.canteen.model.OrderStatus;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+public record OrderRequest(
+        @NotNull(message = "canteenId is required")
+        Long canteenId,
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class OrderRequest {
-    private Long canteenId;
-    private Long customerId;
-    private int itemCount;
-    private OrderStatus status;
-    private Set<Long> cartItemIds = new HashSet<>();
+        // Ignored server-side; derived from authenticated principal.
+        Long customerId,
+
+        // Ignored server-side; computed from selected cart items.
+        int itemCount,
+
+        // Ignored server-side; new orders always start as CREATED.
+        OrderStatus status,
+
+        @NotEmpty(message = "cartItemIds must not be empty")
+        Set<Long> cartItemIds
+) {
 }

@@ -1,17 +1,18 @@
 package com.botmg3002.canteen.schema.customer;
 
-import com.botmg3002.canteen.schema.user.UserDTO;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import com.botmg3002.canteen.model.Customer;
+import com.botmg3002.canteen.schema.user.UserResponse;
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class CustomerResponse {
-    private Long id;
-    private String name;
-    private Long phone;
-    private UserDTO user;
+public record CustomerResponse(Long id, String name, Long phone, UserResponse user) {
+
+    public static CustomerResponse from(Customer customer) {
+        if (customer == null) {
+            return null;
+        }
+        return new CustomerResponse(
+                customer.getId(),
+                customer.getName(),
+                customer.getPhone(),
+                UserResponse.from(customer.getUser()));
+    }
 }

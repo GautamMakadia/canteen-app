@@ -32,48 +32,48 @@ INSERT INTO category (image_url, name, canteen_id) VALUES
 
 -- Items
 INSERT INTO item (image_url, is_available, name, price, canteen_id, category_id) VALUES
-('https://example.com/images/coffee.png', b'1', 'Coffee', 50, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
-('https://example.com/images/tea.png', b'1', 'Tea', 30, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
-('https://example.com/images/samosa.png', b'1', 'Samosa', 20, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
-('https://example.com/images/sandwich.png', b'1', 'Sandwich', 40, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
-('https://example.com/images/espresso.png', b'1', 'Espresso', 60, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
-('https://example.com/images/juice.png', b'1', 'Juice', 35, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
-('https://example.com/images/pizza.png', b'1', 'Pizza Slice', 70, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
-('https://example.com/images/burger.png', b'1', 'Veg Burger', 45, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen')));
+('https://example.com/images/coffee.png', b'1', 'Coffee', 50.00, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
+('https://example.com/images/tea.png', b'1', 'Tea', 30.00, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
+('https://example.com/images/samosa.png', b'1', 'Samosa', 20.00, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
+('https://example.com/images/sandwich.png', b'1', 'Sandwich', 40.00, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Main Campus Canteen'))),
+('https://example.com/images/espresso.png', b'1', 'Espresso', 60.00, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
+('https://example.com/images/juice.png', b'1', 'Juice', 35.00, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Beverages' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
+('https://example.com/images/pizza.png', b'1', 'Pizza Slice', 70.00, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen'))),
+('https://example.com/images/burger.png', b'1', 'Veg Burger', 45.00, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM category WHERE name='Snacks' AND canteen_id=(SELECT id FROM canteen WHERE name='Engineering Block Canteen')));
 
 -- Sub Item Types
 INSERT INTO sub_item_type (extra_price, name, item_id) VALUES
-(10, 'Extra Milk', (SELECT id FROM item WHERE name='Coffee')),
-(5, 'Ginger', (SELECT id FROM item WHERE name='Tea')),
-(8, 'Extra Sauce', (SELECT id FROM item WHERE name='Samosa')),
-(7, 'Cheese', (SELECT id FROM item WHERE name='Sandwich'));
+(10.00, 'Extra Milk', (SELECT id FROM item WHERE name='Coffee')),
+(5.00, 'Ginger', (SELECT id FROM item WHERE name='Tea')),
+(8.00, 'Extra Sauce', (SELECT id FROM item WHERE name='Samosa')),
+(7.00, 'Cheese', (SELECT id FROM item WHERE name='Sandwich'));
 
--- Orders
-INSERT INTO orders (created_at, item_count, status, total, canteen_id, customer_id) VALUES
-(DATE_SUB(NOW(), INTERVAL 1 DAY), 2, 'CREATED', 100, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM customer WHERE name='John Doe')),
-(DATE_SUB(NOW(), INTERVAL 2 DAY), 3, 'PREPARING', 150, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM customer WHERE name='Jane Smith')),
-(DATE_SUB(NOW(), INTERVAL 3 DAY), 1, 'PREPARING', 50, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM customer WHERE name='John Doe')),
-(DATE_SUB(NOW(), INTERVAL 4 DAY), 2, 'COMPLETED', 120, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM customer WHERE name='Jane Smith'));
+-- Orders (totals and item_count match order_item rows below)
+INSERT INTO orders (created_at, updated_at, item_count, status, total, version, canteen_id, customer_id) VALUES
+(DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), 3, 'CREATED', 148.00, 0, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM customer WHERE name='John Doe')),
+(DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), 4, 'PREPARING', 175.00, 0, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM customer WHERE name='Jane Smith')),
+(DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), 1, 'PREPARING', 35.00, 0, (SELECT id FROM canteen WHERE name='Main Campus Canteen'), (SELECT id FROM customer WHERE name='John Doe')),
+(DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), 2, 'COMPLETED', 90.00, 0, (SELECT id FROM canteen WHERE name='Engineering Block Canteen'), (SELECT id FROM customer WHERE name='Jane Smith'));
 
--- Order Items
-INSERT INTO order_item (quantity, item_id, order_id, sub_item_type_id) VALUES
-(2, (SELECT id FROM item WHERE name='Coffee'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') ORDER BY created_at LIMIT 1), (SELECT id FROM sub_item_type WHERE name='Extra Milk')),
-(1, (SELECT id FROM item WHERE name='Samosa'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') ORDER BY created_at LIMIT 1), (SELECT id FROM sub_item_type WHERE name='Extra Sauce')),
-(3, (SELECT id FROM item WHERE name='Juice'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') ORDER BY created_at LIMIT 1), NULL),
-(1, (SELECT id FROM item WHERE name='Pizza Slice'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') ORDER BY created_at LIMIT 1), NULL),
-(1, (SELECT id FROM item WHERE name='Tea'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') ORDER BY created_at LIMIT 1), (SELECT id FROM sub_item_type WHERE name='Ginger')),
-(2, (SELECT id FROM item WHERE name='Veg Burger'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') ORDER BY created_at LIMIT 1), NULL);
+-- Order Items (include immutable price/name snapshots)
+INSERT INTO order_item (quantity, item_name, unit_price, sub_item_name, sub_item_extra_price, line_total, item_id, order_id, sub_item_type_id) VALUES
+(2, 'Coffee', 50.00, 'Extra Milk', 10.00, 120.00, (SELECT id FROM item WHERE name='Coffee'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') AND status='CREATED'), (SELECT id FROM sub_item_type WHERE name='Extra Milk')),
+(1, 'Samosa', 20.00, 'Extra Sauce', 8.00, 28.00, (SELECT id FROM item WHERE name='Samosa'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') AND status='CREATED'), (SELECT id FROM sub_item_type WHERE name='Extra Sauce')),
+(3, 'Juice', 35.00, NULL, 0.00, 105.00, (SELECT id FROM item WHERE name='Juice'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') AND status='PREPARING'), NULL),
+(1, 'Pizza Slice', 70.00, NULL, 0.00, 70.00, (SELECT id FROM item WHERE name='Pizza Slice'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') AND status='PREPARING'), NULL),
+(1, 'Tea', 30.00, 'Ginger', 5.00, 35.00, (SELECT id FROM item WHERE name='Tea'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='John Doe') AND status='PREPARING'), (SELECT id FROM sub_item_type WHERE name='Ginger')),
+(2, 'Veg Burger', 45.00, NULL, 0.00, 90.00, (SELECT id FROM item WHERE name='Veg Burger'), (SELECT id FROM orders WHERE customer_id=(SELECT id FROM customer WHERE name='Jane Smith') AND status='COMPLETED'), NULL);
 
--- Cart Items
-INSERT INTO cart_item (quantity, customer_id, item_id, sub_item_type_id) VALUES
-(2, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Coffee'), (SELECT id FROM sub_item_type WHERE name='Extra Milk')),
-(1, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Samosa'), (SELECT id FROM sub_item_type WHERE name='Extra Sauce')),
-(2, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Tea'), (SELECT id FROM sub_item_type WHERE name='Ginger')),
-(1, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Sandwich'), NULL),
-(3, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Juice'), NULL),
-(1, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Pizza Slice'), NULL),
-(2, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Coffee'), (SELECT id FROM sub_item_type WHERE name='Extra Milk')),
-(1, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Tea'), (SELECT id FROM sub_item_type WHERE name='Ginger'));
+-- Cart Items (each customer's cart contains items from a single canteen)
+INSERT INTO cart_item (quantity, version, customer_id, item_id, sub_item_type_id) VALUES
+(2, 0, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Coffee'), (SELECT id FROM sub_item_type WHERE name='Extra Milk')),
+(1, 0, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Samosa'), (SELECT id FROM sub_item_type WHERE name='Extra Sauce')),
+(2, 0, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Tea'), (SELECT id FROM sub_item_type WHERE name='Ginger')),
+(1, 0, (SELECT id FROM customer WHERE name='John Doe'), (SELECT id FROM item WHERE name='Sandwich'), NULL),
+(3, 0, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Juice'), NULL),
+(1, 0, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Pizza Slice'), NULL),
+(2, 0, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Espresso'), NULL),
+(1, 0, (SELECT id FROM customer WHERE name='Jane Smith'), (SELECT id FROM item WHERE name='Veg Burger'), NULL);
 
 -- Images
 INSERT INTO image (image_url) VALUES

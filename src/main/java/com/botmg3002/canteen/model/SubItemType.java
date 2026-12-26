@@ -1,5 +1,7 @@
 package com.botmg3002.canteen.model;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -11,12 +13,14 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Check;
 
 
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@Check(constraints = "extra_price >= 0")
 public class SubItemType {
     
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,8 +29,8 @@ public class SubItemType {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false)
-    private Integer extraPrice;
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal extraPrice;
 
     @ManyToOne
     @JoinColumn(name = "itemId", nullable = false, updatable = false)

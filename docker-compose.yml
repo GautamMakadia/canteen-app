@@ -23,9 +23,17 @@ services:
     build: .
     container_name: spring_app
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mydb
+      SPRING_DATASOURCE_USERNAME: myuser
+      SPRING_DATASOURCE_PASSWORD: mypass
+      APP_UPLOAD_DIR: /images
     ports:
       - "8080:8080"
+    volumes:
+      - ./images:/images
     restart: always
   
 volumes:

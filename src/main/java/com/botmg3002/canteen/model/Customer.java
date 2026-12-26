@@ -16,7 +16,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import lombok.AllArgsConstructor;
-import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -39,7 +38,6 @@ public class Customer {
     private Long phone;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @EqualsAndHashCode.Exclude
     @JoinColumn(name = "userId")
     private User user;
 

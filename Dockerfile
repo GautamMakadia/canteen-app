@@ -1,24 +1,22 @@
 # ---- Build stage ----
-FROM gradle:8.8-jdk21 AS build
+FROM eclipse-temurin:25-jdk-noble AS build
 WORKDIR /app
 
 # Copy Gradle files first (better caching)
-COPY build.gradle settings.gradle gradlew gradle /app/
-COPY gradlew ./
+COPY gradlew build.gradle settings.gradle ./
 COPY gradle ./gradle
-COPY build.gradle settings.gradle ./
 
 # Download dependencies
-RUN ./gradlew clean build --no-daemon || return 0
+RUN ./gradlew dependencies --no-daemon
 
 # Copy project source
 COPY src /app/src
 
 # Build the JAR
-RUN ./gradlew bootJar --no-daemon
+RUN ./gradlew bootJar -x test --no-daemon
 
 # ---- Runtime stage ----
-FROM eclipse-temurin:21-jdk-jammy
+FROM eclipse-temurin:25-jre-noble
 WORKDIR /app
 
 # Copy jar from build stage

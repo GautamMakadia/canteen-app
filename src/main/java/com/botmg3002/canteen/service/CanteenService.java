@@ -3,17 +3,19 @@ package com.botmg3002.canteen.service;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.botmg3002.canteen.model.Canteen;
 import com.botmg3002.canteen.repository.CanteenRepository;
 
+@RequiredArgsConstructor
 @Service
+@Transactional(readOnly = true)
 public class CanteenService {
 
-    @Autowired
-    private CanteenRepository canteenRepository;
+    private final CanteenRepository canteenRepository;
 
     public List<Canteen> findAll() {
         return canteenRepository.findAll();
@@ -23,6 +25,7 @@ public class CanteenService {
         return canteenRepository.findById(id);
     }
 
+    @Transactional
     public Canteen save(Canteen canteen) {
         return canteenRepository.save(canteen);
     }

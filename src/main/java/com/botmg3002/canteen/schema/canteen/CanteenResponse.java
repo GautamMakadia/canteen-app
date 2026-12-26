@@ -1,14 +1,13 @@
 package com.botmg3002.canteen.schema.canteen;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import com.botmg3002.canteen.model.Canteen;
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class CanteenResponse {
-    private Long id;
-    private String name;
+public record CanteenResponse(Long id, String name) {
+
+    public static CanteenResponse from(Canteen canteen) {
+        if (canteen == null) {
+            return null;
+        }
+        return new CanteenResponse(canteen.getId(), canteen.getName());
+    }
 }

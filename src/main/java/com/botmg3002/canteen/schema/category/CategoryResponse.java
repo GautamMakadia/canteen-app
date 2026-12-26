@@ -1,16 +1,13 @@
 package com.botmg3002.canteen.schema.category;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class CategoryResponse {
-    private Long id;
+import com.botmg3002.canteen.model.Category;
 
-    private String name;
+public record CategoryResponse(Long id, String name, String imageUrl) {
 
-    private String imageUrl;
+    public static CategoryResponse from(Category category) {
+        if (category == null) {
+            return null;
+        }
+        return new CategoryResponse(category.getId(), category.getName(), category.getImageUrl());
+    }
 }

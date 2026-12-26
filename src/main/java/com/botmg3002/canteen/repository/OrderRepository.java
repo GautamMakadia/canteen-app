@@ -1,5 +1,11 @@
 package com.botmg3002.canteen.repository;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -7,49 +13,46 @@ import org.springframework.data.repository.query.Param;
 import com.botmg3002.canteen.model.Order;
 import com.botmg3002.canteen.model.OrderStatus;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.List;
-import java.util.stream.Stream;
-
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    @Query("SELECT o FROM Order o WHERE DATE(o.createdAt) = CURRENT_DATE")
-    List<Order> findAllByToday();
+    default List<Order> findAllByToday(ZoneId zone) {
+        LocalDate today = LocalDate.now(zone);
+        return findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+    }
 
-    @Query(value = "select o from Order o where o.createdAt >= :lastMonth AND o.customer.id = :customerId")
-    List<Order> findHistoryByCustomer(@Param("lastMonth") LocalDateTime lastMonth,
+    default List<Order> findTodayOrdersByCanteenId(Long canteenId, ZoneId zone) {
+        LocalDate today = LocalDate.now(zone);
+        return findByCanteenIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                canteenId, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+    }
+
+    default List<Order> findTodayOrdersByCustomerId(Long customerId, ZoneId zone) {
+        LocalDate today = LocalDate.now(zone);
+        return findByCustomerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                customerId, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+    }
+
+    default List<Order> findTodayByOrderStatus(Long canteenId, OrderStatus status, ZoneId zone) {
+        LocalDate today = LocalDate.now(zone);
+        return findByCanteenIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                canteenId, status, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+    }
+
+    @Query("SELECT o FROM Order o WHERE o.createdAt >= :since AND o.customer.id = :customerId")
+    List<Order> findHistoryByCustomer(@Param("since") LocalDateTime since,
             @Param("customerId") Long customerId);
 
-    default List<Order> findTodayOrdersByCanteenId(Long canteenId) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime startOfDay = today.atStartOfDay();
-        LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+    List<Order> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(LocalDateTime start, LocalDateTime end);
 
-        return findByCanteenIdAndCreatedAtBetween(canteenId, startOfDay, endOfDay);
-    }
+    List<Order> findByCanteenIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Long canteenId, LocalDateTime start, LocalDateTime end);
 
-    List<Order> findByCanteenIdAndCreatedAtBetween(Long canteenId, LocalDateTime start, LocalDateTime end);
+    List<Order> findByCanteenIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Long canteenId, OrderStatus status, LocalDateTime start, LocalDateTime end);
 
-    default Stream<Order> findTodayOrderByCustomerId(Long customerId) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime startOfDay = today.atStartOfDay();
-        LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+    List<Order> findByCustomerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Long customerId, LocalDateTime start, LocalDateTime end);
 
-        return findByCustomerIdAndCreatedAtBetween(customerId, startOfDay, endOfDay).stream();
-    }
-
-    default Stream<Order> findTodayByOrderStatus(Long canteenId, OrderStatus status) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime startOfDay = today.atStartOfDay();
-        LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
-
-
-        return findByCanteenIdAndStatusAndCreatedAtBetween(canteenId, status, startOfDay, endOfDay);
-    }
-
-    Stream<Order> findByCanteenIdAndStatusAndCreatedAtBetween(Long canteenId, OrderStatus status, LocalDateTime start, LocalDateTime end);
-
-    List<Order> findByCustomerIdAndCreatedAtBetween(Long customerId, LocalDateTime start, LocalDateTime end);
+    Optional<Order> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 }

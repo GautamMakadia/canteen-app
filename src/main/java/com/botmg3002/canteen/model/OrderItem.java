@@ -1,5 +1,7 @@
 package com.botmg3002.canteen.model;
 
+import java.math.BigDecimal;
+
 import org.hibernate.annotations.Check;
 
 import jakarta.persistence.Column;
@@ -19,7 +21,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Check(constraints = "quantity > 0")
+@Check(constraints = "quantity > 0 AND unit_price > 0 AND sub_item_extra_price >= 0 AND line_total > 0")
 public class OrderItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,11 +35,24 @@ public class OrderItem {
     @JoinColumn(name = "itemId", nullable = false)
     private Item item;
 
+    @Column(nullable = false)
+    private String itemName;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal unitPrice;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "subItemTypeId")
     private SubItemType subItemType;
 
+    private String subItemName;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal subItemExtraPrice = BigDecimal.ZERO;
+
     @Column(nullable = false)
     private Integer quantity = 1;
 
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal lineTotal;
 }

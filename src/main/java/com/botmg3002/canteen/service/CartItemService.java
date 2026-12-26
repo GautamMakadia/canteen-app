@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.OptimisticLockingFailureException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,109 +20,89 @@ import com.botmg3002.canteen.repository.ItemRepository;
 import com.botmg3002.canteen.repository.SubItemTypeRepository;
 import com.botmg3002.canteen.schema.cart.CartItemRequest;
 
+@RequiredArgsConstructor
 @Service
 @Transactional
 public class CartItemService {
 
-    @Autowired
-    private CartItemRepository cartItemRepository;
+    private final CartItemRepository cartItemRepository;
+    private final ItemRepository itemRepository;
+    private final SubItemTypeRepository subItemTypeRepository;
+    private final CustomerRepository customerRepository;
 
-    @Autowired
-    private ItemRepository itemRepository;
-
-    @Autowired
-    private SubItemTypeRepository subItemTypeRepository;
-
-    @Autowired
-    private CustomerRepository customerRepository;
-
+    @Transactional(readOnly = true)
     public Set<CartItem> findByCustomerId(Long customerId) {
-        var customerOptional = customerRepository.findById(customerId);
-
-        if (customerOptional.isEmpty())
-            return Set.of();
-
-        return customerOptional.get().getCartItems();
+        return customerRepository.findById(customerId)
+                .map(Customer::getCartItems)
+                .orElse(Set.of());
     }
 
+    @Transactional(readOnly = true)
     public List<CartItem> findByCustomerIdAndCanteenId(Long customerId, Long canteenId) {
         return cartItemRepository.findByCustomerIdAndItemCanteenId(customerId, canteenId);
     }
 
-    @Transactional
-    public CartItem addToCart(final Customer customer, final CartItemRequest cartItemRequest) {
-        try {
-            final boolean isItemExists = itemRepository.existsById(cartItemRequest.getItemId());
-
-            if (!isItemExists) {
-                throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE,
-                        "there is no item with id:" + cartItemRequest.getItemId());
-            }
-
-            final Optional<CartItem> existing = cartItemRepository
-                    .findCartItem(
-                            customer.getId(),
-                            cartItemRequest.getItemId(),
-                            cartItemRequest.getSubItemTypeId());
-
-            if (existing.isPresent()) {
-
-                CartItem cartItem = existing.get();
-                cartItem.incrementQuantity();
-                return cartItemRepository.save(cartItem);
-
-            }
-
-            CartItem cartItem = new CartItem();
-            Item item = itemRepository.findById(cartItemRequest.getItemId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE,
-                            "No Item with " + cartItemRequest.getItemId()));
-
-            cartItem.setCustomer(customer);
-            cartItem.setItem(item);
-
-            if (cartItemRequest.getSubItemTypeId() != null) {
-                SubItemType subItemType = subItemTypeRepository.findById(cartItemRequest.getSubItemTypeId())
-                        .orElseThrow(
-                                () -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE,
-                                        "No SubItemFound with " + cartItemRequest.getSubItemTypeId()));
-
-                cartItem.setSubItemType(subItemType);
-            }
-            Integer quantity = cartItemRequest.getQuantity();
-
-            cartItem.setQuantity(quantity == null ? 1 : quantity);
-
-            return cartItemRepository.save(cartItem);
-
-        } catch (OptimisticLockingFailureException ex) {
-            System.err.println("Error in addToCart: " + ex.getLocalizedMessage());
-            ex.printStackTrace(System.err);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error updating cartItem");
+    public CartItem addToCart(final Customer customer, final CartItemRequest request) {
+        int qtyToAdd = request.quantity() == null ? 1 : request.quantity();
+        if (qtyToAdd <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be positive");
         }
+
+        Item item = itemRepository.findById(request.itemId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No item found with id: " + request.itemId()));
+
+        if (!Boolean.TRUE.equals(item.getIsAvailable())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Item is currently unavailable");
+        }
+
+        if (item.getCanteen() != null
+                && cartItemRepository.existsByCustomerIdAndItemCanteenIdNot(
+                        customer.getId(), item.getCanteen().getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cart already contains items from another canteen. Clear the cart before switching canteens.");
+        }
+
+        SubItemType subItemType = null;
+        if (request.subItemTypeId() != null) {
+            subItemType = subItemTypeRepository.findById(request.subItemTypeId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "No sub-item found with id: " + request.subItemTypeId()));
+
+            if (!subItemType.getItem().getId().equals(item.getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Sub-item does not belong to the selected item");
+            }
+        }
+
+        Optional<CartItem> existing = cartItemRepository.findCartItem(
+                customer.getId(), item.getId(), request.subItemTypeId());
+
+        if (existing.isPresent()) {
+            CartItem cartItem = existing.get();
+            cartItem.incrementQuantity(qtyToAdd);
+            return cartItemRepository.save(cartItem);
+        }
+
+        CartItem cartItem = new CartItem();
+        cartItem.setCustomer(customer);
+        cartItem.setItem(item);
+        cartItem.setSubItemType(subItemType);
+        cartItem.setQuantity(qtyToAdd);
+        return cartItemRepository.save(cartItem);
     }
 
     public Integer removeCartItem(Customer customer, Long id) {
-        try {
+        CartItem cartItem = cartItemRepository.findByIdAndCustomerId(id, customer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No cart item found"));
 
-            CartItem cartItem = cartItemRepository.findByIdAndCustomerId(id, customer.getId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No cart item found."));
-
-            if (cartItem.getQuantity() == 1) {
-                cartItemRepository.delete(cartItem);
-                return 0;
-            }
-
-            cartItem.decrementQuantity();
-
-            cartItem = cartItemRepository.save(cartItem);
-
-            return cartItem.getQuantity();
-        } catch (OptimisticLockingFailureException ex) {
-            System.err.println("Error in removeItemCartItem");
-            ex.printStackTrace(System.err);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error updating cartItem");
+        if (cartItem.getQuantity() == null || cartItem.getQuantity() <= 1) {
+            cartItemRepository.delete(cartItem);
+            return 0;
         }
-    }
 
+        cartItem.decrementQuantity();
+        return cartItemRepository.save(cartItem).getQuantity();
+    }
 }

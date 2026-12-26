@@ -1,6 +1,6 @@
 package com.botmg3002.canteen.security;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,33 +16,27 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.botmg3002.canteen.model.UserRole;
 
+@RequiredArgsConstructor
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(prePostEnabled = true)
+@EnableMethodSecurity
 public class SecurityConfiguration {
 
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private UserDetailsServiceImpl userDetailsServiceImpl;
-
-    @Autowired
-    private UserFilter userFilter;
-
+    private final PasswordEncoder passwordEncoder;
+    private final UserDetailsServiceImpl userDetailsServiceImpl;
+    private final UserFilter userFilter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(request -> request.requestMatchers("/auth/**").permitAll()
-                        .requestMatchers("/customer/**").hasRole(UserRole.CUSTOMER.toString())
-                        .requestMatchers("/admin/**").hasRole(UserRole.ADMIN.toString())
-                        .requestMatchers("/order/**").hasAnyRole(UserRole.ADMIN.toString(), UserRole.CUSTOMER.toString())
-                        .requestMatchers("/image/**").hasAnyRole(UserRole.ADMIN.toString(), UserRole.CUSTOMER.toString())
-                        .requestMatchers("/cart/**").hasRole(UserRole.CUSTOMER.toString())
+                .authorizeHttpRequests(request -> request
+                        .requestMatchers("/auth/**", "/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/customer/**").hasRole(UserRole.CUSTOMER.name())
+                        .requestMatchers("/admin/**").hasRole(UserRole.ADMIN.name())
+                        .requestMatchers("/order/**").hasAnyRole(UserRole.ADMIN.name(), UserRole.CUSTOMER.name())
+                        .requestMatchers("/image/**").hasAnyRole(UserRole.ADMIN.name(), UserRole.CUSTOMER.name())
+                        .requestMatchers("/cart/**").hasRole(UserRole.CUSTOMER.name())
                         .requestMatchers("/category/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(userFilter, UsernamePasswordAuthenticationFilter.class)
@@ -50,10 +44,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
+    public AuthenticationManager authenticationManager() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsServiceImpl);
         authProvider.setPasswordEncoder(passwordEncoder);
-
         return new ProviderManager(authProvider);
     }
 }
