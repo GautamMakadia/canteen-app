@@ -9,9 +9,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.botmg3002.canteen.exception.UserAlreadyExistsException;
+import com.botmg3002.canteen.model.Admin;
 import com.botmg3002.canteen.model.Customer;
 import com.botmg3002.canteen.model.User;
 import com.botmg3002.canteen.model.UserRole;
+import com.botmg3002.canteen.repository.AdminRepository;
+import com.botmg3002.canteen.repository.CustomerRepository;
 import com.botmg3002.canteen.repository.UserRepository;
 import com.botmg3002.canteen.schema.auth.LoginRequest;
 import com.botmg3002.canteen.schema.auth.LoginResponse;
@@ -23,8 +26,11 @@ import com.botmg3002.canteen.schema.auth.SignupResponse;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final AdminRepository adminRepository;
+    private final CustomerRepository customerRepository;
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public LoginResponse login(LoginRequest loginRequest) {
         Authentication auth = authenticationManager.authenticate(
@@ -32,7 +38,33 @@ public class AuthService {
 
         UserDetailsImpl userDetails = (UserDetailsImpl) auth.getPrincipal();
         User user = userDetails.getUser();
-        return new LoginResponse(user.getId(), user.getRole().name());
+
+        Long customerId = null;
+        Long adminId = null;
+        Long canteenId = null;
+
+        if (user.getRole() == UserRole.CUSTOMER) {
+            customerId = customerRepository.findByUserId(user.getId())
+                    .map(Customer::getId)
+                    .orElse(null);
+        } else if (user.getRole() == UserRole.ADMIN) {
+            Admin admin = adminRepository.findByUserId(user.getId()).orElse(null);
+            if (admin != null) {
+                adminId = admin.getId();
+                canteenId = admin.getCanteen() == null ? null : admin.getCanteen().getId();
+            }
+        }
+
+        AuthenticatedUser principal = new AuthenticatedUser(
+                user.getId(), user.getEmail(), user.getRole(), customerId, adminId, canteenId);
+        String accessToken = jwtService.generateAccessToken(principal);
+
+        return new LoginResponse(
+                accessToken,
+                "Bearer",
+                jwtService.getAccessTokenTtlSeconds(),
+                user.getId(),
+                user.getRole().name());
     }
 
     @Transactional

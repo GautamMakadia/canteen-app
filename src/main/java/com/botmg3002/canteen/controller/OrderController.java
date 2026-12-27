@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,15 +22,13 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.botmg3002.canteen.event.OrderPublisher;
-import com.botmg3002.canteen.model.Customer;
 import com.botmg3002.canteen.model.Order;
 import com.botmg3002.canteen.model.OrderStatus;
-import com.botmg3002.canteen.model.User;
 import com.botmg3002.canteen.model.UserRole;
 import com.botmg3002.canteen.schema.order.CancelOrderRequest;
 import com.botmg3002.canteen.schema.order.OrderRequest;
 import com.botmg3002.canteen.schema.order.OrderResponse;
-import com.botmg3002.canteen.security.AccessGuard;
+import com.botmg3002.canteen.security.AuthenticatedUser;
 import com.botmg3002.canteen.service.OrderService;
 import com.botmg3002.canteen.service.OrderService.CreateOrderResult;
 
@@ -41,19 +39,20 @@ public class OrderController {
 
     private final OrderPublisher orderPublisher;
     private final OrderService orderService;
-    private final AccessGuard accessGuard;
 
     @GetMapping("/{id}")
-    public ResponseEntity<OrderResponse> findById(Authentication authentication, @PathVariable Long id) {
-        User user = (User) authentication.getPrincipal();
+    public ResponseEntity<OrderResponse> findById(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id) {
         Order order = orderService.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 
-        if (user.getRole() == UserRole.ADMIN) {
-            accessGuard.assertAdminOwnsCanteen(user, order.getCanteen().getId());
+        if (user.role() == UserRole.ADMIN) {
+            if (user.canteenId() == null || !order.getCanteen().getId().equals(user.canteenId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin cannot access another canteen");
+            }
         } else {
-            Customer customer = accessGuard.requireCustomer(user);
-            if (!order.getCustomer().getId().equals(customer.getId())) {
+            if (user.customerId() == null || !order.getCustomer().getId().equals(user.customerId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot view another customer's order");
             }
         }
@@ -61,14 +60,13 @@ public class OrderController {
         return ResponseEntity.ok(OrderResponse.from(order));
     }
 
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("@authz.hasCustomerProfile(principal)")
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(
-            Authentication authentication,
+            @AuthenticationPrincipal AuthenticatedUser user,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody OrderRequest orderRequest) {
-        Customer customer = accessGuard.requireCustomer((User) authentication.getPrincipal());
-        CreateOrderResult result = orderService.save(customer.getId(), orderRequest, idempotencyKey);
+        CreateOrderResult result = orderService.save(user.customerId(), orderRequest, idempotencyKey);
         if (!result.created()) {
             return ResponseEntity.ok(result.order());
         }
@@ -76,80 +74,70 @@ public class OrderController {
                 .body(result.order());
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@authz.hasAssignedCanteen(principal)")
     @PutMapping("/{orderId}/status/{status}")
     public ResponseEntity<OrderResponse> updateStatus(
-            Authentication authentication,
+            @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable Long orderId,
             @PathVariable OrderStatus status,
             @Valid @RequestBody(required = false) CancelOrderRequest request) {
-        User user = (User) authentication.getPrincipal();
-        Long adminCanteenId = accessGuard.requireAdminCanteenId(user);
         String reason = request == null ? null : request.reason();
-        Order order = orderService.updateStatus(orderId, status, adminCanteenId, user.getId(), reason);
+        Order order = orderService.updateStatus(orderId, status, user.canteenId(), user.userId(), reason);
         return ResponseEntity.ok(OrderResponse.from(order));
     }
 
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("@authz.hasCustomerProfile(principal)")
     @PostMapping("/{orderId}/cancel")
     public ResponseEntity<OrderResponse> cancelOrder(
-            Authentication authentication,
+            @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable Long orderId,
             @Valid @RequestBody(required = false) CancelOrderRequest request) {
-        User user = (User) authentication.getPrincipal();
-        Customer customer = accessGuard.requireCustomer(user);
         String reason = request == null ? null : request.reason();
-        Order order = orderService.cancelByCustomer(orderId, customer.getId(), user.getId(), reason);
+        Order order = orderService.cancelByCustomer(orderId, user.customerId(), user.userId(), reason);
         return ResponseEntity.ok(OrderResponse.from(order));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@authz.hasAssignedCanteen(principal)")
     @GetMapping("/today")
-    public ResponseEntity<List<OrderResponse>> findTodayOrders(Authentication authentication) {
-        Long adminCanteenId = accessGuard.requireAdminCanteenId((User) authentication.getPrincipal());
+    public ResponseEntity<List<OrderResponse>> findTodayOrders(@AuthenticationPrincipal AuthenticatedUser user) {
         return ResponseEntity.ok(
-                orderService.findTodayOrdersByCanteenId(adminCanteenId).stream()
+                orderService.findTodayOrdersByCanteenId(user.canteenId()).stream()
                         .map(OrderResponse::from)
                         .toList());
     }
 
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("@authz.hasCustomerProfile(principal)")
     @GetMapping("/customer/today")
-    public ResponseEntity<List<OrderResponse>> findTodayOrder(Authentication authentication) {
-        Customer customer = accessGuard.requireCustomer((User) authentication.getPrincipal());
-        return ResponseEntity.ok(orderService.findTodayOrderByCustomer(customer.getId()));
+    public ResponseEntity<List<OrderResponse>> findTodayOrder(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(orderService.findTodayOrderByCustomer(user.customerId()));
     }
 
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("@authz.hasCustomerProfile(principal)")
     @GetMapping("/history")
-    public ResponseEntity<List<OrderResponse>> getOrderHistory(Authentication authentication) {
-        Customer customer = accessGuard.requireCustomer((User) authentication.getPrincipal());
+    public ResponseEntity<List<OrderResponse>> getOrderHistory(@AuthenticationPrincipal AuthenticatedUser user) {
         return ResponseEntity.ok(
-                orderService.findByCustomerHistory(customer.getId()).stream()
+                orderService.findByCustomerHistory(user.customerId()).stream()
                         .map(OrderResponse::from)
                         .toList());
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@authz.hasAssignedCanteen(principal)")
     @GetMapping("/status/{status}")
     public ResponseEntity<List<OrderResponse>> findByStatusInToday(
-            Authentication authentication,
+            @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable OrderStatus status) {
-        Long canteenId = accessGuard.requireAdminCanteenId((User) authentication.getPrincipal());
-        return ResponseEntity.ok(orderService.findTodayByOrderStatus(canteenId, status));
+        return ResponseEntity.ok(orderService.findTodayByOrderStatus(user.canteenId(), status));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@authz.hasAssignedCanteen(principal)")
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter createdOrdersStream(Authentication authentication) {
-        Long canteenId = accessGuard.requireAdminCanteenId((User) authentication.getPrincipal());
-        return orderPublisher.subscribeCanteen(canteenId);
+    public SseEmitter createdOrdersStream(@AuthenticationPrincipal AuthenticatedUser user) {
+        return orderPublisher.subscribeCanteen(user.canteenId());
     }
 
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("@authz.hasCustomerProfile(principal)")
     @GetMapping(value = "/stream/customer", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamCustomerOrders(Authentication authentication) {
-        Customer customer = accessGuard.requireCustomer((User) authentication.getPrincipal());
-        return orderPublisher.subscribeCustomer(customer.getId());
+    public SseEmitter streamCustomerOrders(@AuthenticationPrincipal AuthenticatedUser user) {
+        return orderPublisher.subscribeCustomer(user.customerId());
     }
 }

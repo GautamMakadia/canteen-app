@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,10 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.botmg3002.canteen.model.Category;
-import com.botmg3002.canteen.model.User;
 import com.botmg3002.canteen.schema.category.CategoryRequest;
 import com.botmg3002.canteen.schema.category.CategoryResponse;
-import com.botmg3002.canteen.security.AccessGuard;
 import com.botmg3002.canteen.service.CategoryService;
 
 @RequiredArgsConstructor
@@ -28,14 +25,10 @@ import com.botmg3002.canteen.service.CategoryService;
 public class CategoryController {
 
     private final CategoryService categoryService;
-    private final AccessGuard accessGuard;
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@authz.ownsCanteen(principal, #categoryRequest.canteenId())")
     @PostMapping
-    public ResponseEntity<CategoryResponse> create(
-            Authentication authentication,
-            @Valid @RequestBody CategoryRequest categoryRequest) {
-        accessGuard.assertAdminOwnsCanteen((User) authentication.getPrincipal(), categoryRequest.canteenId());
+    public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest categoryRequest) {
         Category category = categoryService.save(categoryRequest.toEntity());
         return ResponseEntity.created(URI.create("/category/" + category.getId()))
                 .body(CategoryResponse.from(category));

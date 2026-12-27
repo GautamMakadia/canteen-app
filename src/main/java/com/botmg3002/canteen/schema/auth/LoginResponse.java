@@ -1,4 +1,9 @@
 package com.botmg3002.canteen.schema.auth;
 
-public record LoginResponse(Long id, String role) {
+public record LoginResponse(
+        String accessToken,
+        String tokenType,
+        long expiresIn,
+        Long userId,
+        String role) {
 }
