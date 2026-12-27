@@ -2,6 +2,7 @@ package com.botmg3002.canteen.controller;
 
 import java.net.URI;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,16 +41,16 @@ public class OrderController {
     private final OrderPublisher orderPublisher;
     private final OrderService orderService;
 
-    @GetMapping("/{id}")
-    public ResponseEntity<OrderResponse> findById(
+    @GetMapping("/{publicId}")
+    public ResponseEntity<OrderResponse> findByPublicId(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long id) {
-        Order order = orderService.findById(id)
+            @PathVariable UUID publicId) {
+        Order order = orderService.findByPublicId(publicId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 
-        if (user.role() == UserRole.ADMIN) {
+        if (user.role() == UserRole.CANTEEN_STAFF) {
             if (user.canteenId() == null || !order.getCanteen().getId().equals(user.canteenId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin cannot access another canteen");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Canteen staff cannot access another canteen");
             }
         } else {
             if (user.customerId() == null || !order.getCustomer().getId().equals(user.customerId())) {
@@ -70,30 +71,30 @@ public class OrderController {
         if (!result.created()) {
             return ResponseEntity.ok(result.order());
         }
-        return ResponseEntity.created(URI.create("/order/" + result.order().id()))
+        return ResponseEntity.created(URI.create("/order/" + result.order().publicId()))
                 .body(result.order());
     }
 
     @PreAuthorize("@authz.hasAssignedCanteen(principal)")
-    @PutMapping("/{orderId}/status/{status}")
+    @PutMapping("/{publicId}/status/{status}")
     public ResponseEntity<OrderResponse> updateStatus(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long orderId,
+            @PathVariable UUID publicId,
             @PathVariable OrderStatus status,
             @Valid @RequestBody(required = false) CancelOrderRequest request) {
         String reason = request == null ? null : request.reason();
-        Order order = orderService.updateStatus(orderId, status, user.canteenId(), user.userId(), reason);
+        Order order = orderService.updateStatus(publicId, status, user.canteenId(), user.userId(), reason);
         return ResponseEntity.ok(OrderResponse.from(order));
     }
 
     @PreAuthorize("@authz.hasCustomerProfile(principal)")
-    @PostMapping("/{orderId}/cancel")
+    @PostMapping("/{publicId}/cancel")
     public ResponseEntity<OrderResponse> cancelOrder(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long orderId,
+            @PathVariable UUID publicId,
             @Valid @RequestBody(required = false) CancelOrderRequest request) {
         String reason = request == null ? null : request.reason();
-        Order order = orderService.cancelByCustomer(orderId, user.customerId(), user.userId(), reason);
+        Order order = orderService.cancelByCustomer(publicId, user.customerId(), user.userId(), reason);
         return ResponseEntity.ok(OrderResponse.from(order));
     }
 

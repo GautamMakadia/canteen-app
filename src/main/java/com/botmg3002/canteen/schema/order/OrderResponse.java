@@ -1,8 +1,9 @@
 package com.botmg3002.canteen.schema.order;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import com.botmg3002.canteen.model.Order;
 import com.botmg3002.canteen.schema.canteen.CanteenResponse;
@@ -10,14 +11,15 @@ import com.botmg3002.canteen.schema.customer.CustomerResponse;
 
 public record OrderResponse(
         Long id,
+        UUID publicId,
         Long customerId,
         Long canteenId,
         BigDecimal total,
         int itemCount,
         String status,
         String canceledReason,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
+        Instant createdAt,
+        Instant updatedAt,
         List<OrderItemResponse> orderItems,
         CustomerResponse customer,
         CanteenResponse canteen
@@ -33,6 +35,7 @@ public record OrderResponse(
                         .toList();
         return new OrderResponse(
                 order.getId(),
+                order.getPublicId(),
                 order.getCustomer() != null ? order.getCustomer().getId() : null,
                 order.getCanteen() != null ? order.getCanteen().getId() : null,
                 order.getTotal() == null ? BigDecimal.ZERO.setScale(2) : order.getTotal(),

@@ -28,31 +28,32 @@ public class OrderItem {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "orderId", nullable = false)
+    @JoinColumn(name = "order_id", nullable = false)
     private Order order;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "itemId", nullable = false)
+    @JoinColumn(name = "item_id", nullable = false)
     private Item item;
 
-    @Column(nullable = false)
+    @Column(name = "item_name", nullable = false, columnDefinition = "text")
     private String itemName;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "subItemTypeId")
+    @JoinColumn(name = "sub_item_type_id")
     private SubItemType subItemType;
 
+    @Column(name = "sub_item_name", columnDefinition = "text")
     private String subItemName;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "sub_item_extra_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal subItemExtraPrice = BigDecimal.ZERO;
 
     @Column(nullable = false)
     private Integer quantity = 1;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "line_total", nullable = false, precision = 10, scale = 2)
     private BigDecimal lineTotal;
 }

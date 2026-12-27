@@ -55,15 +55,14 @@ public class SecurityConfiguration {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(request -> request
-                        .requestMatchers("/auth/login", "/auth/signup", "/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/auth/login", "/auth/signup", "/actuator/health", "/actuator/info", "/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html").permitAll()
                         .requestMatchers("/customer/**", "/cart/**").hasRole(UserRole.CUSTOMER.name())
-                        .requestMatchers(HttpMethod.GET, "/canteen/**", "/category/**", "/item/**", "/image/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.ADMIN.name())
-                        .requestMatchers(HttpMethod.PUT, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.ADMIN.name())
-                        .requestMatchers(HttpMethod.PATCH, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.ADMIN.name())
-                        .requestMatchers(HttpMethod.DELETE, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.ADMIN.name())
-                        .requestMatchers("/order/**").hasAnyRole(UserRole.ADMIN.name(), UserRole.CUSTOMER.name())
-                        .requestMatchers("/user/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/canteen/**", "/category/**", "/item/**", "/image/**", "/user/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.CANTEEN_STAFF.name())
+                        .requestMatchers(HttpMethod.PUT, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.CANTEEN_STAFF.name())
+                        .requestMatchers(HttpMethod.PATCH, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.CANTEEN_STAFF.name())
+                        .requestMatchers(HttpMethod.DELETE, "/canteen/**", "/category/**", "/item/**", "/image/**").hasRole(UserRole.CANTEEN_STAFF.name())
+                        .requestMatchers("/order/**").hasAnyRole(UserRole.CANTEEN_STAFF.name(), UserRole.CUSTOMER.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt

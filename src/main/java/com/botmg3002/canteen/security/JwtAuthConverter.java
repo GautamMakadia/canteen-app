@@ -37,7 +37,7 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
                 jwt.getClaimAsString(JwtService.CLAIM_EMAIL),
                 role,
                 toLongClaim(jwt, JwtService.CLAIM_CUSTOMER_ID),
-                toLongClaim(jwt, JwtService.CLAIM_ADMIN_ID),
+                toLongClaim(jwt, JwtService.CLAIM_STAFF_ID),
                 toLongClaim(jwt, JwtService.CLAIM_CANTEEN_ID));
 
         return new UsernamePasswordAuthenticationToken(

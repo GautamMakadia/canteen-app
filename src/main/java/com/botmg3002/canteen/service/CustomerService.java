@@ -17,6 +17,6 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
 
     public Optional<Customer> findByUserId(Long id) {
-        return customerRepository.findByUserId(id);
+        return customerRepository.findById(id);
     }
 }

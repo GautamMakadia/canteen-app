@@ -7,6 +7,6 @@ public record AuthenticatedUser(
         String email,
         UserRole role,
         Long customerId,
-        Long adminId,
+        Long staffId,
         Long canteenId) {
 }

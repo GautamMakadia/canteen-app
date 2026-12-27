@@ -33,9 +33,10 @@ public class Item implements Serializable {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private String name;
     
+    @Column(name = "image_url", columnDefinition = "text")
     private String imageUrl;
     
     @Column(nullable = false, precision = 10, scale = 2)
@@ -44,14 +45,14 @@ public class Item implements Serializable {
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<SubItemType> subItemTypes = new HashSet<>();
 
-    @Column(nullable = false)
+    @Column(name = "is_available", nullable = false)
     private Boolean isAvailable = false;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "canteenId")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "canteen_id", nullable = false)
     private Canteen canteen;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "categoryId") 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 }

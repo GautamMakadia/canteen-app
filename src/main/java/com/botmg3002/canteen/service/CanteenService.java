@@ -25,7 +25,15 @@ public class CanteenService {
         return canteenRepository.findById(id);
     }
 
-    @Transactional
+    public Optional<Canteen> findByIdWithItems(Long id) {
+        return canteenRepository.findWithItemsById(id);
+    }
+
+    public Optional<Canteen> findByIdWithCategories(Long id) {
+        return canteenRepository.findWithCategoriesById(id);
+    }
+
+    @Transactional()
     public Canteen save(Canteen canteen) {
         return canteenRepository.save(canteen);
     }

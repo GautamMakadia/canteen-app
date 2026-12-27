@@ -32,7 +32,7 @@ public class CanteenController {
     private final OrderService orderService;
     private final CanteenService canteenService;
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('CANTEEN_STAFF')")
     @PostMapping
     public ResponseEntity<CanteenResponse> create(@Valid @RequestBody CanteenRequest canteenRequest) {
         var canteen = canteenService.save(canteenRequest.toEntity());
@@ -57,7 +57,7 @@ public class CanteenController {
 
     @GetMapping("/{id}/items")
     public ResponseEntity<Set<ItemResponse>> findItemsByCanteen(@PathVariable Long id) {
-        return canteenService.findById(id)
+        return canteenService.findByIdWithItems(id)
                 .map(canteen -> ResponseEntity.ok(
                         canteen.getItems().stream()
                                 .map(ItemResponse::from)
@@ -67,7 +67,7 @@ public class CanteenController {
 
     @GetMapping("/{id}/category")
     public ResponseEntity<Set<CategoryResponse>> findCategories(@PathVariable Long id) {
-        return canteenService.findById(id)
+        return canteenService.findByIdWithCategories(id)
                 .map(canteen -> ResponseEntity.ok(
                         canteen.getCategories().stream()
                                 .map(CategoryResponse::from)

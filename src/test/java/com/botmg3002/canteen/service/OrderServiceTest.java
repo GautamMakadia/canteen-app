@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -266,48 +267,54 @@ class OrderServiceTest {
     }
 
     @Test
-    void updateStatusRejectsDifferentCanteenAdmin() {
+    void updateStatusRejectsDifferentCanteenStaff() {
+        UUID orderPublicId = UUID.randomUUID();
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCanteen(canteen);
         order.setStatus(OrderStatus.CREATED);
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> orderService.updateStatus(77L, OrderStatus.PREPARING, 2L, 99L, null));
+                () -> orderService.updateStatus(orderPublicId, OrderStatus.PREPARING, 2L, 99L, null));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void updateStatusRejectsInvalidTransition() {
+        UUID orderPublicId = UUID.randomUUID();
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCanteen(canteen);
         order.setStatus(OrderStatus.CREATED);
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> orderService.updateStatus(77L, OrderStatus.COMPLETED, 1L, 99L, null));
+                () -> orderService.updateStatus(orderPublicId, OrderStatus.COMPLETED, 1L, 99L, null));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
     @Test
     void updateStatusRecordsActorAndCancelReason() {
+        UUID orderPublicId = UUID.randomUUID();
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCanteen(canteen);
         order.setCustomer(customer);
         order.setStatus(OrderStatus.PREPARING);
         order.setTotal(new BigDecimal("50.00"));
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Order updated = orderService.updateStatus(77L, OrderStatus.CANCELED, 1L, 42L, "  Out of milk  ");
+        Order updated = orderService.updateStatus(orderPublicId, OrderStatus.CANCELED, 1L, 42L, "  Out of milk  ");
 
         assertEquals(OrderStatus.CANCELED, updated.getStatus());
         assertEquals(42L, updated.getStatusChangedByUserId());
@@ -317,17 +324,19 @@ class OrderServiceTest {
 
     @Test
     void cancelByCustomerCancelsCreatedOrder() {
+        UUID orderPublicId = UUID.randomUUID();
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCanteen(canteen);
         order.setCustomer(customer);
         order.setStatus(OrderStatus.CREATED);
         order.setTotal(new BigDecimal("50.00"));
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Order canceled = orderService.cancelByCustomer(77L, 10L, 1001L, "Changed mind");
+        Order canceled = orderService.cancelByCustomer(orderPublicId, 10L, 1001L, "Changed mind");
 
         assertEquals(OrderStatus.CANCELED, canceled.getStatus());
         assertEquals(1001L, canceled.getStatusChangedByUserId());
@@ -337,33 +346,37 @@ class OrderServiceTest {
 
     @Test
     void cancelByCustomerRejectsAnotherCustomersOrder() {
+        UUID orderPublicId = UUID.randomUUID();
         Customer other = new Customer();
         other.setId(99L);
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCustomer(other);
         order.setStatus(OrderStatus.CREATED);
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> orderService.cancelByCustomer(77L, 10L, 1001L, null));
+                () -> orderService.cancelByCustomer(orderPublicId, 10L, 1001L, null));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void cancelByCustomerRejectsOrderAlreadyPreparing() {
+        UUID orderPublicId = UUID.randomUUID();
         Order order = new Order();
         order.setId(77L);
+        order.setPublicId(orderPublicId);
         order.setCustomer(customer);
         order.setStatus(OrderStatus.PREPARING);
 
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByPublicId(orderPublicId)).thenReturn(Optional.of(order));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> orderService.cancelByCustomer(77L, 10L, 1001L, "Too late"));
+                () -> orderService.cancelByCustomer(orderPublicId, 10L, 1001L, "Too late"));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 }

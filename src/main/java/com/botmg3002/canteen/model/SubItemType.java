@@ -26,13 +26,13 @@ public class SubItemType {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private String name;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "extra_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal extraPrice;
 
     @ManyToOne
-    @JoinColumn(name = "itemId", nullable = false, updatable = false)
+    @JoinColumn(name = "item_id", nullable = false, updatable = false)
     private Item item;   
 }

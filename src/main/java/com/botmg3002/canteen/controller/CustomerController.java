@@ -22,7 +22,7 @@ public class CustomerController {
     @GetMapping("/me")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<CustomerResponse> me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return customerService.findByUserId(user.userId())
+        return customerService.findByUserId(user.customerId())
                 .map(customer -> ResponseEntity.ok(CustomerResponse.from(customer)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

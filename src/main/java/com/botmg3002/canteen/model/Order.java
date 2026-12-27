@@ -1,12 +1,15 @@
 package com.botmg3002.canteen.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.generator.EventType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,7 +35,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Entity
 @Table(
-    name = "`orders`",
+    name = "orders",
     uniqueConstraints = @UniqueConstraint(
         name = "uk_orders_customer_idempotency",
         columnNames = {"customer_id", "idempotency_key"}
@@ -43,6 +46,11 @@ public class Order {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Generated(event = EventType.INSERT)
+    @Column(name = "public_id", nullable = false, unique = true, insertable = false, updatable = false, columnDefinition = "uuid default uuidv7()")
+    private UUID publicId;
+
+    @Column(name = "item_count", nullable = false)
     private Integer itemCount;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -51,32 +59,37 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<OrderItem> orderItems = new HashSet<>();
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "canteenId")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "canteen_id", nullable = false)
     private Canteen canteen;
 
+    @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
-    @Column(length = 255)
+    @Column(name = "canceled_reason", length = 255)
     private String canceledReason;
 
+    @Column(name = "status_changed_by_user_id")
     private Long statusChangedByUserId;
 
     @Column(name = "idempotency_key", length = 100)
     private String idempotencyKey;
 
     @CreationTimestamp
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
     @UpdateTimestamp
-    private LocalDateTime updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Version
+    @Column(nullable = false)
     private Long version = 0L;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customerId")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
     public OrderItem addOrderItem(Item item, SubItemType subItemType, int quantity) {

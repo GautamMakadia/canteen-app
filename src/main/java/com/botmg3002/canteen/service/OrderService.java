@@ -2,11 +2,13 @@ package com.botmg3002.canteen.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -51,6 +53,10 @@ public class OrderService {
 
     public Optional<Order> findById(Long id) {
         return orderRepository.findById(id);
+    }
+
+    public Optional<Order> findByPublicId(UUID publicId) {
+        return orderRepository.findByPublicId(publicId);
     }
 
     public List<Order> findAllByToday() {
@@ -129,17 +135,17 @@ public class OrderService {
 
     @Transactional
     public Order updateStatus(
-            Long id,
+            UUID publicId,
             OrderStatus orderStatus,
-            Long adminCanteenId,
+            Long staffCanteenId,
             Long actorUserId,
             String reason) {
-        Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + id));
+        Order order = orderRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + publicId));
 
-        if (!order.getCanteen().getId().equals(adminCanteenId)) {
+        if (!order.getCanteen().getId().equals(staffCanteenId)) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Admin cannot modify orders from another canteen");
+                    HttpStatus.FORBIDDEN, "Canteen staff cannot modify orders from another canteen");
         }
 
         if (!order.getStatus().canTransitionTo(orderStatus)) {
@@ -160,9 +166,9 @@ public class OrderService {
     }
 
     @Transactional
-    public Order cancelByCustomer(Long orderId, Long customerId, Long actorUserId, String reason) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + orderId));
+    public Order cancelByCustomer(UUID publicId, Long customerId, Long actorUserId, String reason) {
+        Order order = orderRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No order found with id: " + publicId));
 
         if (!order.getCustomer().getId().equals(customerId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot cancel another customer's order");
@@ -184,7 +190,7 @@ public class OrderService {
     }
 
     public List<Order> findByCustomerHistory(Long customerId) {
-        return orderRepository.findHistoryByCustomer(LocalDateTime.now(appZoneId).minusDays(30), customerId);
+        return orderRepository.findHistoryByCustomer(Instant.now().minus(30, ChronoUnit.DAYS), customerId);
     }
 
     public List<Order> findTodayOrdersByCanteenId(Long canteenId) {

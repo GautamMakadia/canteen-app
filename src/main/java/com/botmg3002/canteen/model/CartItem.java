@@ -29,21 +29,22 @@ public class CartItem {
     private Long id;
 
     @ManyToOne
-    @JoinColumn(name = "customerId", nullable = false)
+    @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
     @ManyToOne
-    @JoinColumn(name = "itemId", nullable = false)
+    @JoinColumn(name = "item_id", nullable = false)
     private Item item;
 
     @ManyToOne(optional = true)
-    @JoinColumn(name = "subItemTypeId", nullable = true)
+    @JoinColumn(name = "sub_item_type_id", nullable = true)
     private SubItemType subItemType;
 
     @Column(nullable = false)
     private Integer quantity;
 
     @Version
+    @Column(nullable = false)
     private Long version = 0L;
 
     public CartItem(Long id, Customer customer, Item item, SubItemType subItemType, Integer quantity) {

@@ -16,7 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.botmg3002.canteen.model.Customer;
 import com.botmg3002.canteen.model.User;
 import com.botmg3002.canteen.model.UserRole;
-import com.botmg3002.canteen.repository.AdminRepository;
+import com.botmg3002.canteen.repository.CanteenStaffRepository;
 import com.botmg3002.canteen.repository.CustomerRepository;
 import com.botmg3002.canteen.repository.UserRepository;
 import com.botmg3002.canteen.schema.auth.LoginRequest;
@@ -26,7 +26,6 @@ import com.botmg3002.canteen.schema.auth.SignupResponse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,7 +34,7 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
 
     @Mock private UserRepository userRepository;
-    @Mock private AdminRepository adminRepository;
+    @Mock private CanteenStaffRepository canteenStaffRepository;
     @Mock private CustomerRepository customerRepository;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private PasswordEncoder passwordEncoder;
@@ -44,25 +43,35 @@ class AuthServiceTest {
     @InjectMocks private AuthService authService;
 
     @Test
-    void signupAlwaysAssignsCustomerRoleEvenWhenAdminRequested() {
+    void signupAlwaysAssignsCustomerRoleEvenWhenStaffRequested() {
         SignupRequest request = new SignupRequest(
-                "alice@example.com", "secret123", "ADMIN", 9999999999L, "Alice");
+                "alice@example.com", "secret123", "CANTEEN_STAFF", 9999999999L, "Alice");
 
-        when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("alice@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("secret123")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(42L);
             return u;
         });
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> {
+            Customer c = inv.getArgument(0);
+            c.setId(c.getUser().getId());
+            return c;
+        });
 
         SignupResponse response = authService.signup(request);
 
-        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
-        assertEquals(UserRole.CUSTOMER, captor.getValue().getRole());
-        assertNotNull(captor.getValue().getCustomer());
-        assertNull(captor.getValue().getAdmin());
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals(UserRole.CUSTOMER, userCaptor.getValue().getRole());
+
+        ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).save(customerCaptor.capture());
+        assertNotNull(customerCaptor.getValue().getUser());
+        assertEquals(UserRole.CUSTOMER, customerCaptor.getValue().getRole());
+        assertEquals(42L, customerCaptor.getValue().getId());
+
         assertEquals(UserRole.CUSTOMER, response.role());
         assertEquals(42L, response.id());
     }
@@ -75,15 +84,15 @@ class AuthServiceTest {
         user.setRole(UserRole.CUSTOMER);
 
         Customer customer = new Customer();
-        customer.setId(7L);
+        customer.setId(42L);
         customer.setUser(user);
 
         UserDetailsImpl userDetails = new UserDetailsImpl(user);
         Authentication auth = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
-        when(customerRepository.findByUserId(42L)).thenReturn(Optional.of(customer));
-        when(jwtService.generateAccessToken(new AuthenticatedUser(42L, "alice@example.com", UserRole.CUSTOMER, 7L, null, null)))
+        when(customerRepository.findById(42L)).thenReturn(Optional.of(customer));
+        when(jwtService.generateAccessToken(new AuthenticatedUser(42L, "alice@example.com", UserRole.CUSTOMER, 42L, null, null)))
                 .thenReturn("signed-jwt-token");
         when(jwtService.getAccessTokenTtlSeconds()).thenReturn(3600L);
 

@@ -9,11 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.botmg3002.canteen.exception.UserAlreadyExistsException;
-import com.botmg3002.canteen.model.Admin;
+import com.botmg3002.canteen.model.CanteenStaff;
 import com.botmg3002.canteen.model.Customer;
 import com.botmg3002.canteen.model.User;
 import com.botmg3002.canteen.model.UserRole;
-import com.botmg3002.canteen.repository.AdminRepository;
+import com.botmg3002.canteen.repository.CanteenStaffRepository;
 import com.botmg3002.canteen.repository.CustomerRepository;
 import com.botmg3002.canteen.repository.UserRepository;
 import com.botmg3002.canteen.schema.auth.LoginRequest;
@@ -26,7 +26,7 @@ import com.botmg3002.canteen.schema.auth.SignupResponse;
 public class AuthService {
 
     private final UserRepository userRepository;
-    private final AdminRepository adminRepository;
+    private final CanteenStaffRepository canteenStaffRepository;
     private final CustomerRepository customerRepository;
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
@@ -40,23 +40,23 @@ public class AuthService {
         User user = userDetails.getUser();
 
         Long customerId = null;
-        Long adminId = null;
+        Long staffId = null;
         Long canteenId = null;
 
         if (user.getRole() == UserRole.CUSTOMER) {
-            customerId = customerRepository.findByUserId(user.getId())
+            customerId = customerRepository.findById(user.getId())
                     .map(Customer::getId)
                     .orElse(null);
-        } else if (user.getRole() == UserRole.ADMIN) {
-            Admin admin = adminRepository.findByUserId(user.getId()).orElse(null);
-            if (admin != null) {
-                adminId = admin.getId();
-                canteenId = admin.getCanteen() == null ? null : admin.getCanteen().getId();
+        } else if (user.getRole() == UserRole.CANTEEN_STAFF) {
+            CanteenStaff staff = canteenStaffRepository.findById(user.getId()).orElse(null);
+            if (staff != null) {
+                staffId = staff.getId();
+                canteenId = staff.getCanteen() == null ? null : staff.getCanteen().getId();
             }
         }
 
         AuthenticatedUser principal = new AuthenticatedUser(
-                user.getId(), user.getEmail(), user.getRole(), customerId, adminId, canteenId);
+                user.getId(), user.getEmail(), user.getRole(), customerId, staffId, canteenId);
         String accessToken = jwtService.generateAccessToken(principal);
 
         return new LoginResponse(
@@ -69,7 +69,7 @@ public class AuthService {
 
     @Transactional
     public SignupResponse signup(SignupRequest signupRequest) {
-        if (userRepository.findByEmail(signupRequest.email()).isPresent()) {
+        if (userRepository.findByEmailIgnoreCase(signupRequest.email()).isPresent()) {
             throw new UserAlreadyExistsException(
                     "User with email " + signupRequest.email() + " already exists");
         }
@@ -77,21 +77,21 @@ public class AuthService {
         User newUser = new User();
         newUser.setEmail(signupRequest.email());
         newUser.setPassword(passwordEncoder.encode(signupRequest.password()));
-        // Public signup always creates a CUSTOMER; admins must be provisioned out-of-band with a canteen.
+        // Public signup always creates a CUSTOMER; canteen staff must be provisioned out-of-band with a canteen.
         newUser.setRole(UserRole.CUSTOMER);
+        newUser = userRepository.save(newUser);
 
         Customer customer = new Customer();
         customer.setName(signupRequest.name());
         customer.setPhone(signupRequest.phone());
         customer.setUser(newUser);
-        newUser.setCustomer(customer);
-
-        newUser = userRepository.save(newUser);
+        customer.setRole(UserRole.CUSTOMER);
+        customer = customerRepository.save(customer);
 
         return new SignupResponse(
                 newUser.getId(),
-                newUser.getCustomer().getName(),
-                newUser.getCustomer().getPhone(),
+                customer.getName(),
+                customer.getPhone(),
                 newUser.getEmail(),
                 newUser.getRole());
     }

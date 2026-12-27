@@ -18,7 +18,7 @@ public class JwtService {
     public static final String CLAIM_EMAIL = "email";
     public static final String CLAIM_ROLE = "role";
     public static final String CLAIM_CUSTOMER_ID = "customerId";
-    public static final String CLAIM_ADMIN_ID = "adminId";
+    public static final String CLAIM_STAFF_ID = "staffId";
     public static final String CLAIM_CANTEEN_ID = "canteenId";
 
     private final JwtEncoder jwtEncoder;
@@ -40,8 +40,8 @@ public class JwtService {
         if (user.customerId() != null) {
             claims.claim(CLAIM_CUSTOMER_ID, user.customerId());
         }
-        if (user.adminId() != null) {
-            claims.claim(CLAIM_ADMIN_ID, user.adminId());
+        if (user.staffId() != null) {
+            claims.claim(CLAIM_STAFF_ID, user.staffId());
         }
         if (user.canteenId() != null) {
             claims.claim(CLAIM_CANTEEN_ID, user.canteenId());

@@ -25,7 +25,7 @@ public class Canteen {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = false)
+    @Column(nullable = false, unique = false, columnDefinition = "text")
     private String name;
 
     @OneToMany(mappedBy = "canteen", cascade = CascadeType.ALL, orphanRemoval = true)

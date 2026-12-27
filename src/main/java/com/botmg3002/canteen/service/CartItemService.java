@@ -32,9 +32,7 @@ public class CartItemService {
 
     @Transactional(readOnly = true)
     public Set<CartItem> findByCustomerId(Long customerId) {
-        return customerRepository.findById(customerId)
-                .map(Customer::getCartItems)
-                .orElse(Set.of());
+        return cartItemRepository.findByCustomerId(customerId);
     }
 
     @Transactional(readOnly = true)

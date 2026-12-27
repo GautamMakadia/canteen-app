@@ -67,7 +67,7 @@ public class ImageController {
                 .body(new UrlResource(filePath.toUri()));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('CANTEEN_STAFF')")
     @PostMapping
     public ResponseEntity<Void> uploadImage(@RequestParam MultipartFile file) throws IOException {
         if (file.isEmpty()) {

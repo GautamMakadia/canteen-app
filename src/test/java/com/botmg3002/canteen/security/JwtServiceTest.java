@@ -28,7 +28,7 @@ class JwtServiceTest {
     private static final String ISSUER = "canteen-app-test";
 
     @Test
-    void generatesAndConvertsAdminTokenWithCanteenClaim() {
+    void generatesAndConvertsCanteenStaffTokenWithCanteenClaim() {
         SecretKey key = new SecretKeySpec(Base64.getDecoder().decode(TEST_SECRET), "HmacSHA256");
         JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key)
@@ -39,17 +39,17 @@ class JwtServiceTest {
         JwtProperties props = new JwtProperties(TEST_SECRET, ISSUER, Duration.ofHours(1));
         JwtService jwtService = new JwtService(encoder, props);
         JwtAuthConverter converter = new JwtAuthConverter();
+        
+        AuthenticatedUser staff = new AuthenticatedUser(
+                10L, "staff@example.com", UserRole.CANTEEN_STAFF, null, 10L, 5L);
 
-        AuthenticatedUser admin = new AuthenticatedUser(
-                10L, "admin@example.com", UserRole.ADMIN, null, 2L, 5L);
-
-        String token = jwtService.generateAccessToken(admin);
+        String token = jwtService.generateAccessToken(staff);
         Jwt decoded = decoder.decode(token);
         AbstractAuthenticationToken auth = converter.convert(decoded);
 
-        assertEquals(admin, auth.getPrincipal());
+        assertEquals(staff, auth.getPrincipal());
         assertTrue(auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_CANTEEN_STAFF")));
     }
 
     @Test

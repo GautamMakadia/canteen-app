@@ -8,7 +8,7 @@ import com.botmg3002.canteen.model.UserRole;
 public class AuthorizationService {
 
     public boolean hasAssignedCanteen(AuthenticatedUser user) {
-        return user != null && user.role() == UserRole.ADMIN && user.canteenId() != null;
+        return user != null && user.role() == UserRole.CANTEEN_STAFF && user.canteenId() != null;
     }
 
     public boolean ownsCanteen(AuthenticatedUser user, Long canteenId) {
